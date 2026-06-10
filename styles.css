@@ -576,6 +576,12 @@ body {
     box-shadow: 0 0 10px var(--color-primary-glow);
 }
 
+input[type="color"].form-control {
+    padding: 0.2rem 0.5rem;
+    height: 42px;
+    cursor: pointer;
+}
+
 select.form-control option {
     background: #12131a;
     color: var(--text-main);

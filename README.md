@@ -19,13 +19,17 @@ Aplikasi ini dilengkapi dengan modul otentikasi sederhana untuk membatasi akses:
 4.  **Catatan (Notes)**: Aplikasi pencatat dengan fitur pembuat catatan baru, pencarian instan, penanda penyimpanan otomatis (auto-save), dan opsi hapus.
 5.  **Notulensi Rapat**: Pembuat risalah rapat terformat instan secara live-preview. Lengkap dengan fitur "Salin ke Clipboard" dan "Unduh Berkas (.txt)".
 6.  **Tracker Keuangan**: Pencatat pemasukan dan pengeluaran operasional kantor yang menghitung saldo secara otomatis lengkap dengan filter kategori spesifik administrasi perkantoran.
+7.  **QR Code Generator**: Generator QR Code instan berbasis client-side untuk mengubah teks atau URL menjadi kode QR. Dilengkapi dengan pengaturan piksel/ukuran, penyesuaian warna foreground & background, pratinjau dinamis, dan unduhan berkas gambar (.png).
+8.  **Shortener Link (Penyingkat Tautan)**: Fitur penyingkat tautan ganda: penyingkat **Lokal/Offline** (mengarahkan otomatis menggunakan sistem interceptor parameter URL aplikasi dan data LocalStorage) serta penyingkat **Online/Internet** (melalui integrasi TinyURL API menggunakan CORS Proxy). Dilengkapi pencatatan riwayat penyingkatan dan salin tautan instan.
 
 ## 💻 Teknologi yang Digunakan
 
 *   **HTML5**: Struktur semantik dan antarmuka.
 *   **CSS3**: Desain kustom, variabel CSS, transisi, media queries, dan efek glassmorphism.
-*   **JavaScript (ES6+)**: Manajemen state lokal, otentikasi, sinkronisasi password, dan integrasi penyimpanan lokal (`localStorage`).
+*   **JavaScript (ES6+)**: Manajemen state lokal, otentikasi, sinkronisasi password, dan penanganan alur intercept URL (routing/redirect).
 *   **Web Audio API**: Generator suara sintetis (Noise Synthesizer) untuk Pomodoro Timer secara real-time.
+*   **QRCode.js**: Pustaka eksternal (CDN) untuk generator visual kode QR langsung dari sisi peramban.
+*   **TinyURL API & CORS Proxy**: Layanan eksternal untuk penyingkatan URL global online.
 
 ## 📂 Struktur Proyek
 

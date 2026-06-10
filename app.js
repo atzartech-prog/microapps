@@ -4,6 +4,8 @@ let todos = [];
 let notes = [];
 let activeNoteId = null;
 let transactions = [];
+let shortLinks = [];
+let qrCodeInstance = null;
 
 // Pomodoro States
 let pomodoroTimer = null;
@@ -21,6 +23,11 @@ const categories = {
 
 // Initialize App
 document.addEventListener('DOMContentLoaded', () => {
+    // Check if redirecting
+    if (checkRedirect()) {
+        return; // Stop app initialization, let redirect happen
+    }
+    
     // Initialize Auth (Verify Login Status)
     checkLoginStatus();
 });
@@ -90,6 +97,7 @@ function showApp() {
     updateTimerDisplay();
     updateStatsAndDashboard();
     updateNotulenPreview();
+    renderShortenerHistory();
 }
 
 // --- PASSWORD CHANGE LOGIC ---
@@ -202,6 +210,16 @@ function switchSection(sectionId) {
             headerTitle.textContent = 'Tracker Keuangan';
             headerDesc.textContent = 'Catat pemasukan dan pengeluaran operasional kantor.';
             break;
+        case 'qrcode':
+            headerTitle.textContent = 'QR Code Generator';
+            headerDesc.textContent = 'Buat QR Code khusus untuk teks, URL, dan dokumen Anda.';
+            resetQRCodeGenerator();
+            break;
+        case 'linkshortener':
+            headerTitle.textContent = 'Shortener Link';
+            headerDesc.textContent = 'Perpendek link panjang Anda secara lokal maupun online.';
+            renderShortenerHistory();
+            break;
     }
     
     updateStatsAndDashboard();
@@ -226,6 +244,7 @@ function loadLocalStorageData() {
     todos = JSON.parse(localStorage.getItem('tp_todos')) || [];
     notes = JSON.parse(localStorage.getItem('tp_notes')) || [];
     transactions = JSON.parse(localStorage.getItem('tp_transactions')) || [];
+    shortLinks = JSON.parse(localStorage.getItem('tp_short_links')) || [];
     pomodoroSessionsCompleted = parseInt(localStorage.getItem('tp_pomo_sessions')) || 0;
     
     if (notes.length > 0) {
@@ -887,4 +906,312 @@ function formatDateString(dateStr) {
         day: 'numeric',
         month: 'short'
     });
+}
+
+// --- REDIRECT ENGINE ---
+function checkRedirect() {
+    const urlParams = new URLSearchParams(window.location.search);
+    const code = urlParams.get('s');
+    if (code) {
+        // Show redirect screen immediately
+        const redirectScreen = document.getElementById('redirect-screen');
+        if (redirectScreen) {
+            redirectScreen.style.display = 'flex';
+        }
+        
+        // Find long URL in local storage
+        const links = JSON.parse(localStorage.getItem('tp_short_links')) || [];
+        const linkObj = links.find(link => link.code === code);
+        
+        const statusText = document.getElementById('redirect-status');
+        const urlDisplay = document.getElementById('redirect-url-display');
+        const immediateBtn = document.getElementById('redirect-immediate-btn');
+        
+        if (linkObj) {
+            const destUrl = linkObj.longUrl;
+            if (statusText) statusText.textContent = 'Mengarahkan Anda ke tujuan...';
+            if (urlDisplay) urlDisplay.textContent = destUrl;
+            if (immediateBtn) {
+                immediateBtn.href = destUrl;
+                immediateBtn.onclick = () => {
+                    window.location.href = destUrl;
+                    return false;
+                };
+            }
+            
+            // Animation progress bar
+            let progress = 0;
+            const interval = setInterval(() => {
+                progress += 5;
+                const progressBar = document.getElementById('redirect-progress-bar');
+                if (progressBar) {
+                    progressBar.style.strokeDashoffset = 283 - (283 * (progress / 100));
+                }
+                if (progress >= 100) {
+                    clearInterval(interval);
+                    window.location.href = destUrl;
+                }
+            }, 50); // 1 second total redirect delay
+        } else {
+            if (statusText) statusText.textContent = 'Tautan tidak ditemukan!';
+            if (urlDisplay) urlDisplay.textContent = 'Kode tautan pendek "' + code + '" tidak valid atau telah dihapus.';
+            if (immediateBtn) {
+                immediateBtn.textContent = 'Kembali ke Beranda';
+                immediateBtn.href = window.location.origin + window.location.pathname;
+                immediateBtn.onclick = () => {
+                    window.location.href = window.location.origin + window.location.pathname;
+                    return false;
+                };
+            }
+        }
+        return true; // We handled redirection
+    }
+    return false;
+}
+
+// --- QR CODE GENERATOR LOGIC ---
+function generateQRCode(e) {
+    if (e) e.preventDefault();
+    
+    const text = document.getElementById('qrcode-text').value.trim();
+    const size = parseInt(document.getElementById('qrcode-size').value) || 256;
+    const colorFg = document.getElementById('qrcode-color-fg').value || '#8a2be2';
+    const colorBg = document.getElementById('qrcode-color-bg').value || '#ffffff';
+    
+    const canvasContainer = document.getElementById('qrcode-canvas');
+    canvasContainer.innerHTML = ''; // Clear previous content
+    
+    try {
+        qrCodeInstance = new QRCode(canvasContainer, {
+            text: text,
+            width: size,
+            height: size,
+            colorDark: colorFg,
+            colorLight: colorBg,
+            correctLevel: QRCode.CorrectLevel.H
+        });
+        
+        // Show actions, hide placeholder
+        document.getElementById('qrcode-actions').style.display = 'flex';
+        document.getElementById('qrcode-placeholder-text').style.display = 'none';
+    } catch (err) {
+        console.error("Gagal membuat QR Code:", err);
+        alert("Gagal membuat QR Code. Silakan periksa kembali input Anda.");
+    }
+}
+
+function resetQRCodeGenerator() {
+    document.getElementById('qrcode-form').reset();
+    document.getElementById('qrcode-canvas').innerHTML = '<i class="fas fa-qrcode" style="font-size: 4rem; color: var(--text-dim);"></i>';
+    document.getElementById('qrcode-actions').style.display = 'none';
+    document.getElementById('qrcode-placeholder-text').style.display = 'block';
+    qrCodeInstance = null;
+}
+
+function downloadQRCode() {
+    const qrImg = document.querySelector('#qrcode-canvas img');
+    if (qrImg && qrImg.src) {
+        const link = document.createElement('a');
+        link.href = qrImg.src;
+        link.download = 'qrcode.png';
+        link.click();
+    } else {
+        const canvas = document.querySelector('#qrcode-canvas canvas');
+        if (canvas) {
+            const link = document.createElement('a');
+            link.href = canvas.toDataURL("image/png");
+            link.download = 'qrcode.png';
+            link.click();
+        } else {
+            alert('Gagal mengunduh QR Code. Silakan buat ulang.');
+        }
+    }
+}
+
+// --- LINK SHORTENER LOGIC ---
+async function fetchOnlineShortener(longUrl) {
+    try {
+        // Attempt using corsproxy.io first
+        const proxyUrl = `https://corsproxy.io/?${encodeURIComponent('https://tinyurl.com/api-create.php?url=' + encodeURIComponent(longUrl))}`;
+        const response = await fetch(proxyUrl);
+        if (response.ok) {
+            const text = await response.text();
+            if (text && text.startsWith('http')) {
+                return text.trim();
+            }
+        }
+        throw new Error('Gagal menggunakan Proxy');
+    } catch (err) {
+        console.warn("Proxy gagal, mencoba langsung ke TinyURL...", err);
+        try {
+            const directUrl = `https://tinyurl.com/api-create.php?url=${encodeURIComponent(longUrl)}`;
+            const response = await fetch(directUrl);
+            if (response.ok) {
+                const text = await response.text();
+                if (text && text.startsWith('http')) {
+                    return text.trim();
+                }
+            }
+        } catch (e) {
+            console.error("Direct attempt failed:", e);
+        }
+        throw new Error("Layanan penyingkat online sedang sibuk atau tidak dapat diakses.");
+    }
+}
+
+async function shortenLink(e) {
+    e.preventDefault();
+    
+    const longUrlInput = document.getElementById('shortener-url');
+    const aliasInput = document.getElementById('shortener-alias');
+    const typeSelect = document.getElementById('shortener-type');
+    
+    const longUrl = longUrlInput.value.trim();
+    let alias = aliasInput.value.trim().toLowerCase();
+    const type = typeSelect.value;
+    
+    if (!longUrl) return;
+    
+    if (alias && !/^[a-z0-9\-_]+$/.test(alias)) {
+        alert("Alias hanya boleh berisi huruf, angka, strip (-), dan garis bawah (_).");
+        return;
+    }
+    
+    shortLinks = JSON.parse(localStorage.getItem('tp_short_links')) || [];
+    
+    if (alias) {
+        const duplicate = shortLinks.find(link => link.code === alias);
+        if (duplicate) {
+            alert("Alias '" + alias + "' sudah digunakan. Silakan gunakan alias lain.");
+            return;
+        }
+    } else {
+        let isUnique = false;
+        while (!isUnique) {
+            alias = Math.random().toString(36).substring(2, 7);
+            if (!shortLinks.find(link => link.code === alias)) {
+                isUnique = true;
+            }
+        }
+    }
+    
+    const submitBtn = e.target.querySelector('button[type="submit"]');
+    const originalBtnText = submitBtn.textContent;
+    submitBtn.disabled = true;
+    submitBtn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Memproses...';
+    
+    let shortUrl = '';
+    
+    try {
+        if (type === 'local') {
+            const cleanOrigin = window.location.origin;
+            const cleanPath = window.location.pathname;
+            shortUrl = `${cleanOrigin}${cleanPath}?s=${alias}`;
+        } else {
+            shortUrl = await fetchOnlineShortener(longUrl);
+        }
+        
+        const newLink = {
+            id: Date.now().toString(),
+            code: alias,
+            longUrl: longUrl,
+            shortUrl: shortUrl,
+            type: type,
+            date: new Date().toISOString()
+        };
+        
+        shortLinks.unshift(newLink);
+        localStorage.setItem('tp_short_links', JSON.stringify(shortLinks));
+        
+        longUrlInput.value = '';
+        aliasInput.value = '';
+        
+        renderShortenerHistory();
+        
+        navigator.clipboard.writeText(shortUrl)
+            .then(() => {
+                alert(`Tautan berhasil dipersingkat!\n\nShort URL: ${shortUrl}\n\n(Tautan telah disalin ke clipboard Anda)`);
+            })
+            .catch(() => {
+                alert(`Tautan berhasil dipersingkat!\n\nShort URL: ${shortUrl}`);
+            });
+            
+    } catch (err) {
+        alert(err.message);
+    } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = originalBtnText;
+    }
+}
+
+function renderShortenerHistory() {
+    const container = document.getElementById('shortener-items');
+    if (!container) return;
+    
+    container.innerHTML = '';
+    shortLinks = JSON.parse(localStorage.getItem('tp_short_links')) || [];
+    
+    if (shortLinks.length === 0) {
+        container.innerHTML = '<p style="text-align: center; color: var(--text-dim); font-size: 0.8rem; padding: 2rem 0;">Belum ada riwayat tautan singkat.</p>';
+        return;
+    }
+    
+    shortLinks.forEach(link => {
+        const item = document.createElement('div');
+        item.className = 'transaction-item';
+        
+        const isLocal = link.type === 'local';
+        const typeBadge = isLocal ? 'Lokal' : 'Online';
+        const typeClass = isLocal ? 'background: rgba(0, 210, 255, 0.15); color: var(--color-secondary); border: 1px solid rgba(0, 210, 255, 0.25);' : 'background: rgba(138, 43, 226, 0.15); color: var(--color-primary); border: 1px solid rgba(138, 43, 226, 0.25);';
+        
+        const dateStr = new Date(link.date).toLocaleDateString('id-ID', {
+            day: 'numeric',
+            month: 'short',
+            hour: '2-digit',
+            minute: '2-digit'
+        });
+        
+        item.innerHTML = `
+            <div class="transaction-details">
+                <i class="fas fa-link" style="${typeClass}"></i>
+                <div class="transaction-info" style="max-width: 320px; overflow: hidden;">
+                    <h4 style="font-size: 0.9rem; font-weight: 600; color: #fff; user-select: all; text-overflow: ellipsis; overflow: hidden; white-space: nowrap;">${escapeHTML(link.shortUrl)}</h4>
+                    <p style="text-overflow: ellipsis; overflow: hidden; white-space: nowrap;" title="${escapeHTML(link.longUrl)}">${escapeHTML(link.longUrl)}</p>
+                    <p style="font-size: 0.65rem; color: var(--text-dim); margin-top: 0.15rem;">${typeBadge} • ${dateStr}</p>
+                </div>
+            </div>
+            <div class="transaction-amount">
+                <button type="button" class="btn-action-outline" style="padding: 0.4rem 0.65rem;" onclick="copyToClipboardText('${escapeHTML(link.shortUrl)}')">
+                    <i class="fas fa-copy"></i> Copy
+                </button>
+                <button type="button" class="btn-delete" style="margin-left: 0.5rem;" onclick="deleteShortLink('${link.id}')">
+                    <i class="fas fa-times"></i>
+                </button>
+            </div>
+        `;
+        container.appendChild(item);
+    });
+}
+
+function copyToClipboardText(text) {
+    navigator.clipboard.writeText(text)
+        .then(() => alert('Tautan berhasil disalin ke clipboard!'))
+        .catch(() => alert('Gagal menyalin. Silakan salin manual dari kotak teks.'));
+}
+
+function deleteShortLink(id) {
+    if (confirm("Apakah Anda yakin ingin menghapus tautan singkat ini dari riwayat?")) {
+        shortLinks = JSON.parse(localStorage.getItem('tp_short_links')) || [];
+        shortLinks = shortLinks.filter(link => link.id !== id);
+        localStorage.setItem('tp_short_links', JSON.stringify(shortLinks));
+        renderShortenerHistory();
+    }
+}
+
+function clearShortenerHistory() {
+    if (confirm("Apakah Anda yakin ingin menghapus semua riwayat tautan singkat?")) {
+        localStorage.removeItem('tp_short_links');
+        shortLinks = [];
+        renderShortenerHistory();
+    }
 }

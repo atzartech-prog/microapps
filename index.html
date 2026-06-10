@@ -8,8 +8,32 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <!-- Custom Style -->
     <link rel="stylesheet" href="styles.css">
+    <!-- QR Code Library -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
+    <!-- SECTION: REDIRECT SCREEN -->
+    <div id="redirect-screen" class="login-overlay" style="display: none;">
+        <div class="login-card glass-card">
+            <div class="login-brand">
+                <i class="fas fa-external-link-alt" style="color: var(--color-secondary);"></i>
+                <h2>Mengarahkan...</h2>
+            </div>
+            <p class="login-subtitle" id="redirect-status">Menghubungkan ke tujuan Anda</p>
+            <div class="timer-circle-wrap" style="width: 120px; height: 120px; margin: 1.5rem auto 1.5rem auto;">
+                <svg class="timer-svg" viewBox="0 0 100 100">
+                    <circle class="timer-circle-bg" cx="50" cy="50" r="45"></circle>
+                    <circle class="timer-circle-progress" id="redirect-progress-bar" cx="50" cy="50" r="45" stroke-dasharray="283" stroke-dashoffset="283" style="stroke: var(--color-secondary);"></circle>
+                </svg>
+                <div class="timer-display" style="transform: translateY(-5px);">
+                    <i class="fas fa-spinner fa-spin" style="font-size: 1.8rem; color: var(--color-secondary);"></i>
+                </div>
+            </div>
+            <p id="redirect-url-display" style="font-size: 0.85rem; color: var(--text-muted); word-break: break-all; margin-top: 1rem; max-height: 80px; overflow-y: auto;"></p>
+            <a id="redirect-immediate-btn" href="#" class="btn-primary-glow" style="display: inline-block; text-decoration: none; margin-top: 1.5rem; text-align: center; width: 100%;">Buka Sekarang</a>
+        </div>
+    </div>
+
     <!-- SECTION: LOGIN SCREEN -->
     <div id="login-screen" class="login-overlay">
         <div class="login-card glass-card">
@@ -76,6 +100,18 @@
                     <a href="#finance">
                         <i class="fas fa-wallet"></i>
                         <span>Tracker Keuangan</span>
+                    </a>
+                </li>
+                <li class="menu-item" data-section="qrcode">
+                    <a href="#qrcode">
+                        <i class="fas fa-qrcode"></i>
+                        <span>QR Generator</span>
+                    </a>
+                </li>
+                <li class="menu-item" data-section="linkshortener">
+                    <a href="#linkshortener">
+                        <i class="fas fa-link"></i>
+                        <span>Shortener Link</span>
                     </a>
                 </li>
             </ul>
@@ -441,6 +477,106 @@
                             <div class="transaction-list" id="transaction-items">
                                 <!-- Populated by JS -->
                             </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION: QR CODE GENERATOR -->
+            <section id="qrcode" class="app-section">
+                <div class="todo-layout">
+                    <!-- Form Input -->
+                    <div class="glass-card">
+                        <h3 style="font-family: var(--font-heading); margin-bottom: 1.5rem; font-size: 1.2rem;">Generator QR Code</h3>
+                        <form id="qrcode-form" onsubmit="generateQRCode(event)">
+                            <div class="form-group">
+                                <label for="qrcode-text">Teks atau URL</label>
+                                <textarea id="qrcode-text" class="form-control" style="height: 100px; resize: vertical;" placeholder="Masukkan URL atau teks yang ingin diubah menjadi QR Code..." required></textarea>
+                            </div>
+                            <div class="form-group">
+                                <label for="qrcode-size">Ukuran (Piksel)</label>
+                                <select id="qrcode-size" class="form-control">
+                                    <option value="128">128 x 128</option>
+                                    <option value="256" selected>256 x 256</option>
+                                    <option value="512">512 x 512</option>
+                                </select>
+                            </div>
+                            <div class="form-group">
+                                <label for="qrcode-color-fg">Warna QR Code</label>
+                                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                                    <input type="color" id="qrcode-color-fg" class="form-control" style="padding: 0.25rem; width: 60px; height: 38px; cursor: pointer;" value="#8a2be2">
+                                    <span style="font-size: 0.8rem; color: var(--text-muted);">Default: Ungu</span>
+                                </div>
+                            </div>
+                            <div class="form-group">
+                                <label for="qrcode-color-bg">Warna Latar Belakang</label>
+                                <div style="display: flex; gap: 0.5rem; align-items: center;">
+                                    <input type="color" id="qrcode-color-bg" class="form-control" style="padding: 0.25rem; width: 60px; height: 38px; cursor: pointer;" value="#ffffff">
+                                    <span style="font-size: 0.8rem; color: var(--text-muted);">Default: Putih</span>
+                                </div>
+                            </div>
+                            <button type="submit" class="btn-primary-glow">Buat QR Code</button>
+                        </form>
+                    </div>
+
+                    <!-- Output Preview -->
+                    <div class="glass-card" style="display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 400px; text-align: center;">
+                        <h3 style="font-family: var(--font-heading); margin-bottom: 1.5rem; font-size: 1.2rem; align-self: flex-start;">Pratinjau QR Code</h3>
+                        <div id="qrcode-wrapper" style="padding: 1.5rem; background: #ffffff; border-radius: var(--radius-md); box-shadow: 0 4px 20px rgba(0,0,0,0.15); display: inline-block; margin-bottom: 1.5rem; min-width: 150px; min-height: 150px; display: flex; align-items: center; justify-content: center;">
+                            <div id="qrcode-canvas">
+                                <i class="fas fa-qrcode" style="font-size: 4rem; color: var(--text-dim);"></i>
+                            </div>
+                        </div>
+                        <div id="qrcode-actions" style="display: none; width: 100%; gap: 1rem; max-width: 320px;">
+                            <button id="btn-download-qrcode" type="button" class="btn-primary-glow" style="flex: 1;" onclick="downloadQRCode()">
+                                <i class="fas fa-download"></i> Unduh PNG
+                            </button>
+                            <button type="button" class="btn-action-outline" style="flex: 1; justify-content: center;" onclick="resetQRCodeGenerator()">
+                                <i class="fas fa-undo"></i> Reset
+                            </button>
+                        </div>
+                        <p id="qrcode-placeholder-text" style="color: var(--text-muted); font-size: 0.85rem;">Masukkan data di panel sebelah kiri dan klik tombol untuk menghasilkan QR Code.</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- SECTION: SHORTENER LINK -->
+            <section id="linkshortener" class="app-section">
+                <div class="todo-layout">
+                    <!-- Form Input -->
+                    <div class="glass-card">
+                        <h3 style="font-family: var(--font-heading); margin-bottom: 1.5rem; font-size: 1.2rem;">Perpendek Tautan</h3>
+                        <form id="shortener-form" onsubmit="shortenLink(event)">
+                            <div class="form-group">
+                                <label for="shortener-url">Tautan Panjang (Long URL)</label>
+                                <input type="url" id="shortener-url" class="form-control" placeholder="https://contoh.com/halaman/sangat/panjang" required>
+                            </div>
+                            <div class="form-group">
+                                <label for="shortener-alias">Custom Alias (Opsional)</label>
+                                <input type="text" id="shortener-alias" class="form-control" placeholder="Contoh: rekap-gaji" pattern="[a-zA-Z0-9\-_]+">
+                                <span style="font-size: 0.75rem; color: var(--text-dim); margin-top: 0.25rem; display: block;">Hanya huruf, angka, strip (-), dan garis bawah (_)</span>
+                            </div>
+                            <div class="form-group">
+                                <label for="shortener-type">Tipe Penyingkat</label>
+                                <select id="shortener-type" class="form-control">
+                                    <option value="local">Lokal / Offline (Sistem Aplikasi)</option>
+                                    <option value="online">Online / Internet (TinyURL API)</option>
+                                </select>
+                            </div>
+                            <button type="submit" class="btn-primary-glow">Singkatkan Link</button>
+                        </form>
+                    </div>
+
+                    <!-- History / List -->
+                    <div class="glass-card" style="display: flex; flex-direction: column; height: 100%;">
+                        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.25rem;">
+                            <h3 style="font-family: var(--font-heading); font-size: 1.1rem;">Riwayat Tautan Singkat</h3>
+                            <button type="button" class="btn-action-outline" style="padding: 0.35rem 0.75rem; font-size: 0.75rem;" onclick="clearShortenerHistory()">
+                                <i class="fas fa-trash-alt"></i> Hapus Semua
+                            </button>
+                        </div>
+                        <div class="transaction-list" id="shortener-items" style="max-height: 400px; flex-grow: 1;">
+                            <!-- Populated by JS -->
                         </div>
                     </div>
                 </div>
